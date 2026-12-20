@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Учёт работ и оплат</title>
+<meta name="claude:search" content="Пастельное мини-приложение для учёта работ: название работы, время начала и окончания, часы и минуты, ставка 300 или 500 ₽ за час либо своя сумма, оплаты, остаток и статус. Данные сохраняются в браузере, таблицу можно скачать в CSV.">
+<style>
+:root{
+  --bg1:#fdf7f4; --bg2:#f3f0fc; --bg3:#eaf7f3;
+  --card:#ffffff; --ink:#5b4a68; --muted:#9d8fae; --line:#efe6f2;
+  --pink:#fbd5e3; --pink-ink:#b0476f;
+  --mint:#cdf2e3; --mint-ink:#2f7d5f;
+  --lav:#e3d9fa; --lav-d:#8f74c9;
+  --peach:#ffe3cc; --peach-ink:#a8652c;
+  --blue:#d4ebfb; --blue-ink:#2c6d9c;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--ink);min-height:100vh;padding:24px;background:linear-gradient(135deg,var(--bg1) 0%,var(--bg2) 50%,var(--bg3) 100%)}
+.wrap{max-width:1200px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}
+h1{margin:0;font-size:28px;font-weight:700}
+.sub{color:var(--muted);font-size:14px;margin-top:4px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:20px}
+.stat{border-radius:20px;padding:16px 18px;box-shadow:0 4px 14px rgba(120,90,150,.08)}
+.stat .l{font-size:13px;opacity:.85}
+.stat .v{font-size:24px;font-weight:700;margin-top:4px}
+.s1{background:var(--blue)} .s2{background:var(--lav)} .s3{background:var(--mint)} .s4{background:var(--peach)}
+.card{background:var(--card);border-radius:22px;padding:20px;box-shadow:0 6px 20px rgba(120,90,150,.08);margin-bottom:20px}
+.card h2{margin:0 0 14px;font-size:18px}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:6px}
+input,select{font:inherit;color:var(--ink);border:2px solid var(--line);background:#fcfbff;border-radius:12px;padding:10px 12px;outline:none;transition:.2s;min-width:0}
+input:focus,select:focus{border-color:var(--lav-d);background:#fff}
+.wide{grid-column:span 2}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rate-row{display:flex;gap:8px}
+.rate-row select{flex:1}
+.rate-row input{width:110px}
+.hm{display:flex;gap:8px}
+.hm input{flex:1;width:0}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px;align-items:center}
+button{font:inherit;border:none;border-radius:14px;padding:11px 18px;cursor:pointer;font-weight:600;transition:transform .15s,filter .2s}
+button:hover{transform:translateY(-1px);filter:brightness(.98)}
+.btn-main{background:linear-gradient(135deg,#f7b7d2,#c9b6f2);color:#fff;box-shadow:0 4px 12px rgba(200,150,220,.35)}
+.btn-ghost{background:#f4f0fa;color:var(--ink)}
+.btn-danger{background:#fde2e8;color:var(--pink-ink)}
+.preview{margin-left:auto;font-size:14px;color:var(--muted)}
+.preview b{color:var(--ink)}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.toolbar input[type=search]{min-width:240px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;min-width:980px}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:12.5px;padding:10px 8px;background:#faf7fd;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:hover td{background:#fdfbff}
+input.inline{width:110px;padding:6px 8px;border-radius:10px;border:2px solid transparent;background:#faf8fd}
+input.inline:focus{border-color:var(--lav-d);background:#fff}
+.badge{display:inline-block;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.b-paid{background:var(--mint);color:var(--mint-ink)}
+.b-part{background:var(--peach);color:var(--peach-ink)}
+.b-none{background:var(--pink);color:var(--pink-ink)}
+.name{font-weight:600;max-width:260px}
+.comment{color:var(--muted);font-size:12.5px;margin-top:2px}
+.tm{white-space:nowrap;color:var(--muted)}
+.hours{font-weight:600;white-space:nowrap}
+.rem-pos{color:var(--pink-ink);font-weight:700;white-space:nowrap}
+.rem-zero{color:var(--mint-ink);font-weight:700}
+.over{color:var(--blue-ink);font-weight:700;white-space:nowrap}
+.acts{white-space:nowrap}
+.mini{padding:6px 10px;border-radius:10px;background:#eefaf4;color:var(--mint-ink);font-size:13px}
+.del{background:transparent;color:#c08aa0;padding:4px 8px;font-size:16px;border-radius:10px}
+.del:hover{background:#fde2e8;color:var(--pink-ink)}
+.empty{text-align:center;color:var(--muted);padding:40px 10px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#fff;color:var(--ink);padding:12px 20px;border-radius:14px;box-shadow:0 8px 24px rgba(120,90,150,.18);opacity:0;transition:.3s;pointer-events:none;font-weight:600}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media(max-width:640px){body{padding:14px}.wide{grid-column:span 1}h1{font-size:22px}.preview{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div>
+    <h1>🌸 Учёт работ и оплат</h1>
+    <div class="sub">Записывайте работы и оплаты — сумма и остаток посчитаются сами</div>
+  </div>
+</header>
+
+<section class="stats">
+  <div class="stat s1"><div class="l">Всего часов</div><div class="v" id="stH">0 ч</div></div>
+  <div class="stat s2"><div class="l">Начислено</div><div class="v" id="stA">0 ₽</div></div>
+  <div class="stat s3"><div class="l">Оплачено</div><div class="v" id="stP">0 ₽</div></div>
+  <div class="stat s4"><div class="l">Остаток к оплате</div><div class="v" id="stR">0 ₽</div></div>
+</section>
+
+<section class="card">
+  <h2>➕ Новая запись</h2>
+  <div class="form-grid">
+    <label>Дата<input type="date" id="fDate"></label>
+    <label class="wide">Наименование работы<input type="text" id="fName" placeholder="Например: верстка сайта"></label>
+    <label>Начало<input type="time" id="fStart"></label>
+    <label>Окончание<input type="time" id="fEnd"></label>
+    <label>Время работы
+      <div class="hm"><input type="number" id="fH" min="0" step="1" placeholder="часы"><input type="number" id="fM" min="0" max="59" step="1" placeholder="минуты"></div>
+    </label>
+    <label>Ставка за час
+      <div class="rate-row">
+        <select id="fRate">
+          <option value="500">500 ₽</option>
+          <option value="300">300 ₽</option>
+          <option value="custom">Другая сумма</option>
+        </select>
+        <input type="number" id="fRateCustom" min="0" step="10" placeholder="₽" style="display:none">
+      </div>
+    </label>
+    <label>Оплачено, ₽<input type="number" id="fPaid" min="0" step="10" placeholder="0"></label>
+    <label class="wide">Комментарий<input type="text" id="fComment" placeholder="Необязательно"></label>
+  </div>
+  <div class="actions">
+    <button class="btn-main" id="addBtn">Добавить запись</button>
+    <span class="preview" id="preview"></span>
+  </div>
+</section>
+
+<section class="card">
+  <div class="toolbar">
+    <div class="row">
+      <input type="search" id="sWord" placeholder="🔍 Поиск по работе">
+      <select id="sStatus">
+        <option value="all">Все статусы</option>
+        <option value="none">Не оплачено</option>
+        <option value="part">Частично</option>
+        <option value="paid">Оплачено</option>
+      </select>
+    </div>
+    <div class="row">
+      <button class="btn-ghost" id="csvBtn">⬇️ Скачать CSV</button>
+      <button class="btn-ghost" id="copyBtn">📋 Скопировать таблицу</button>
+      <button class="btn-danger" id="clearBtn">Очистить всё</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>№</th><th>Дата</th><th>Работа</th><th>Время</th><th>Время работы</th><th>Ставка</th>
+          <th>Сумма</th><th>Оплачено</th><th>Остаток</th><th>Статус</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+  <div class="empty" id="empty" style="display:none">Пока нет записей — добавьте первую работу выше ✨</div>
+</section>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+const KEY='pastel-work-log-v1';
+let entries=[];
+try{entries=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){entries=[]}
+entries.forEach(e=>{if(e.minutes==null)e.minutes=Math.round((e.hours||0)*60)});
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>Math.round(n).toLocaleString('ru-RU')+' ₽';
+const fmtH=n=>Number(n.toFixed(2)).toString();
+const fmtDur=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;if(!h&&!r)return'0 мин';return (h?h+' ч':'')+(h&&r?' ':'')+(r?r+' мин':'')};
+const fmtHM=m=>{m=Math.round(m);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const fmtDate=s=>{if(!s)return'';const[y,m,d]=s.split('-');return `${d}.${m}.${y}`};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(entries))}catch(e){}};
+const amountOf=e=>Math.round(e.minutes/60*e.rate);
+const statusOf=e=>{const a=amountOf(e);if(a>0&&e.paid>=a)return'paid';if(e.paid>0)return'part';return'none'};
+const STATUS={paid:['b-paid','Оплачено'],part:['b-part','Частично'],none:['b-none','Не оплачено']};
+const sorted=()=>[...entries].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+
+function toast(msg){
+  const t=$('toast');
+  t.textContent=msg;
+  t.classList.add('show');
+  clearTimeout(toast.t);
+  toast.t=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+function calcHours(s,e){
+  if(!s||!e)return null;
+  const[sh,sm]=s.split(':').map(Number),[eh,em]=e.split(':').map(Number);
+  let d=(eh*60+em)-(sh*60+sm);
+  if(d<0)d+=1440;
+  return d;
+}
+function getRate(){
+  return $('fRate').value==='custom'?(Number($('fRateCustom').value)||0):Number($('fRate').value);
+}
+function getMinutes(){
+  return (Number($('fH').value)||0)*60+(Number($('fM').value)||0);
+}
+function preview(){
+  const a=Math.round(getMinutes()/60*getRate());
+  const p=Number($('fPaid').value)||0;
+  $('preview').innerHTML=`Сумма: <b>${money(a)}</b> · Остаток: <b>${money(a-p)}</b>`;
+}
+
+function updateDuration(){
+  const m=calcHours($('fStart').value,$('fEnd').value);
+  if(m!==null){$('fH').value=Math.floor(m/60);$('fM').value=m%60}
+  preview();
+}
+['fStart','fEnd'].forEach(id=>['input','change','blur','keyup'].forEach(ev=>$(id).addEventListener(ev,updateDuration)));
+$('fRate').addEventListener('change',()=>{
+  $('fRateCustom').style.display=$('fRate').value==='custom'?'block':'none';
+  preview();
+});
+['fH','fM','fRateCustom','fPaid'].forEach(id=>$(id).addEventListener('input',preview));
+
+$('addBtn').addEventListener('click',()=>{
+  const name=$('fName').value.trim();
+  const minutes=getMinutes();
+  const rate=getRate();
+  if(!name){toast('Укажите наименование работы');$('fName').focus();return}
+  if(!(minutes>0)){toast('Укажите время работы');$('fH').focus();return}
+  if(!(rate>0)){toast('Укажите ставку');$('fRateCustom').focus();return}
+  entries.push({
+    id:Date.now(),
+    date:$('fDate').value||today(),
+    name,
+    start:$('fStart').value,
+    end:$('fEnd').value,
+    minutes,
+    rate,
+    paid:Number($('fPaid').value)||0,
+    comment:$('fComment').value.trim()
+  });
+  save();
+  $('fName').value='';$('fStart').value='';$('fEnd').value='';
+  $('fH').value='';$('fM').value='';$('fPaid').value='';$('fComment').value='';
+  preview();
+  render();
+  toast('Запись добавлена 🌷');
+  $('fName').focus();
+});
+
+function render(){
+  const q=$('sWord').value.trim().toLowerCase();
+  const st=$('sStatus').value;
+  let tH=0,tA=0,tP=0;
+  entries.forEach(e=>{tH+=e.minutes;tA+=amountOf(e);tP+=e.paid});
+  $('stH').textContent=fmtDur(tH);
+  $('stA').textContent=money(tA);
+  $('stP').textContent=money(tP);
+  const rem=tA-tP;
+  $('stR').textContent=rem<0?'переплата '+money(-rem):money(rem);
+
+  const list=sorted();
+  $('empty').style.display=entries.length?'none':'block';
+  const rows=list.filter(e=>(st==='all'||statusOf(e)===st)&&(!q||(e.name+' '+e.comment).toLowerCase().includes(q)));
+
+  $('tbody').innerHTML=rows.map((e,i)=>{
+    const a=amountOf(e), r=a-e.paid, [cls,label]=STATUS[statusOf(e)];
+    const remHtml=r>0?`<span class="rem-pos">${money(r)}</span>`
+      :r<0?`<span class="over">переплата ${money(-r)}</span>`
+      :`<span class="rem-zero">0 ₽</span>`;
+    return `<tr>
+      <td>${i+1}</td>
+      <td class="tm">${fmtDate(e.date)}</td>
+      <td><div class="name">${esc(e.name)}</div>${e.comment?`<div class="comment">${esc(e.comment)}</div>`:''}</td>
+      <td class="tm">${e.start&&e.end?`${esc(e.start)} – ${esc(e.end)}`:'—'}</td>
+      <td class="hours">${fmtDur(e.minutes)}</td>
+      <td>${fmtH(e.rate)} ₽/ч</td>
+      <td><b>${money(a)}</b></td>
+      <td><input class="inline" type="number" min="0" step="10" value="${e.paid}" data-paid="${e.id}"></td>
+      <td>${remHtml}</td>
+      <td><span class="badge ${cls}">${label}</span></td>
+      <td class="acts">
+        <button class="mini" data-pay="${e.id}" title="Оплатить полностью">✓ всё</button>
+        <button class="del" data-del="${e.id}" title="Удалить">✕</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+$('tbody').addEventListener('change',ev=>{
+  const inp=ev.target.closest('[data-paid]');
+  if(!inp)return;
+  const e=entries.find(x=>String(x.id)===inp.dataset.paid);
+  if(e){e.paid=Number(inp.value)||0;save();render()}
+});
+$('tbody').addEventListener('click',ev=>{
+  const d=ev.target.closest('[data-del]');
+  const p=ev.target.closest('[data-pay]');
+  if(d){
+    entries=entries.filter(x=>String(x.id)!==d.dataset.del);
+    save();render();toast('Запись удалена');
+  }else if(p){
+    const e=entries.find(x=>String(x.id)===p.dataset.pay);
+    if(e){e.paid=amountOf(e);save();render();toast('Отмечено как оплачено 💚')}
+  }
+});
+
+$('sWord').addEventListener('input',render);
+$('sStatus').addEventListener('change',render);
+
+function tableLines(sep,quote){
+  const head=['Дата','Работа','Начало','Окончание','Время (ч:мм)','Ставка','Сумма','Оплачено','Остаток','Статус','Комментарий'];
+  const clean=v=>{
+    v=String(v??'').replace(/[\t\r\n]+/g,' ');
+    return quote?'"'+v.replace(/"/g,'""')+'"':v;
+  };
+  const lines=[head.map(clean).join(sep)];
+  sorted().forEach(e=>{
+    const a=amountOf(e);
+    lines.push([fmtDate(e.date),e.name,e.start,e.end,fmtHM(e.minutes),e.rate,a,e.paid,a-e.paid,STATUS[statusOf(e)][1],e.comment].map(clean).join(sep));
+  });
+  return lines.join('\n');
+}
+
+$('copyBtn').addEventListener('click',async()=>{
+  try{
+    await navigator.clipboard.writeText(tableLines('\t',false));
+    toast('Таблица скопирована — вставьте в Excel 📋');
+  }catch(err){
+    toast('Не удалось скопировать');
+  }
+});
+
+$('csvBtn').addEventListener('click',()=>{
+  if(!entries.length){toast('Пока нечего скачивать');return}
+  const blob=new Blob(['\ufeff'+tableLines(';',true)],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='uchet_rabot.csv';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  toast('CSV сохранён ⬇️');
+});
+
+let clearArm=false;
+$('clearBtn').addEventListener('click',()=>{
+  const b=$('clearBtn');
+  if(!clearArm){
+    clearArm=true;
+    b.textContent='Точно удалить всё?';
+    setTimeout(()=>{clearArm=false;b.textContent='Очистить всё'},3000);
+    return;
+  }
+  entries=[];save();render();
+  clearArm=false;b.textContent='Очистить всё';
+  toast('Все записи удалены');
+});
+
+$('fDate').value=today();
+render();
+preview();
+</script>
+</body>
+</html>
